@@ -243,6 +243,13 @@ impl FromStr for Color {
 }
 
 fn parse_hex(s: &str) -> Option<Color> {
+    // Hex colors are ASCII, so reject any other byte first. This keeps the byte
+    // slicing below on character boundaries: a string such as "éa" has three
+    // bytes but only two characters, and slicing it would panic.
+    if !s.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+
     if s.len() == 6 {
         let r = u8::from_str_radix(&s[0..2], 16).ok()?;
         let g = u8::from_str_radix(&s[2..4], 16).ok()?;
@@ -312,7 +319,9 @@ mod tests {
             hex6_mixed: "#aBcDeF" => Color::TrueColor { r: 171, g: 205, b: 239 },
             hex_too_short: "#aa" => Color::White,
             hex_too_long: "#aaabbbccc" => Color::White,
-            hex_invalid: "#abcxyz" => Color::White
+            hex_invalid: "#abcxyz" => Color::White,
+            hex_non_ascii_short: "#éa" => Color::White,
+            hex_non_ascii_long: "#€abc" => Color::White
         );
     }
 
@@ -363,7 +372,9 @@ mod tests {
             hex6_mixed: "#aBcDeF" => Color::TrueColor { r: 171, g: 205, b: 239 },
             hex_too_short: "#aa" => Color::White,
             hex_too_long: "#aaabbbccc" => Color::White,
-            hex_invalid: "#abcxyz" => Color::White
+            hex_invalid: "#abcxyz" => Color::White,
+            hex_non_ascii_short: "#éa" => Color::White,
+            hex_non_ascii_long: "#€abc" => Color::White
         );
     }
 
@@ -380,6 +391,15 @@ mod tests {
         fn error() {
             let color: Result<Color, ()> = "bloublou".parse();
             assert_eq!(Err(()), color);
+        }
+
+        #[test]
+        fn error_on_non_ascii_hex() {
+            let short: Result<Color, ()> = "#éa".parse();
+            assert_eq!(Err(()), short);
+
+            let long: Result<Color, ()> = "#€abc".parse();
+            assert_eq!(Err(()), long);
         }
     }
 
